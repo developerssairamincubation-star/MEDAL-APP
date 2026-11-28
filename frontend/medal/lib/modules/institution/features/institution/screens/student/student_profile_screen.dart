@@ -281,6 +281,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           children: [
             // Profile hero (shared layout, same as every login)
             ProfileHeroCard(
+              certified: _certificatesCount > 0,
               roleLabel: 'Student',
               name: _name,
               email: _email,

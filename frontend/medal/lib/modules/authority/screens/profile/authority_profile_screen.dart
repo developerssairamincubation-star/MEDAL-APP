@@ -610,7 +610,10 @@ class _AuthorityProfileScreenState extends State<AuthorityProfileScreen> {
   /// Profile Card (shared layout, see widgets/profile_ui.dart)
   Widget _buildProfileCard() {
     final url = ApiService().currentUser?['profile_image_url']?.toString();
-    return ProfileHeroCard(
+    return ListenableBuilder(
+      listenable: CourseProgressStore.instance,
+      builder: (context, _) => ProfileHeroCard(
+      certified: MockAuthorityRepository.certificates.isNotEmpty,
       roleLabel: 'Authority',
       name: officer.legalName,
       email: officer.officialEmail,
@@ -629,6 +632,7 @@ class _AuthorityProfileScreenState extends State<AuthorityProfileScreen> {
           ),
         );
       },
+    ),
     );
   }
 

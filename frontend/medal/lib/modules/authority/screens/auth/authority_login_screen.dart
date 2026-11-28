@@ -1,5 +1,6 @@
 // lib/modules/authority/screens/auth/authority_login_screen.dart
 // Dedicated login screen for Municipal & Public Department Authorities.
+// The same screen serves the Admin Portal (isAdmin: true) with admin wording.
 
 import 'package:flutter/material.dart';
 import '../../../../core/services/api_service.dart';
@@ -11,7 +12,10 @@ import 'authority_register_screen.dart';
 import '../../../../widgets/medal_logo.dart';
 
 class AuthorityLoginScreen extends StatefulWidget {
-  const AuthorityLoginScreen({super.key});
+  const AuthorityLoginScreen({super.key, this.isAdmin = false});
+
+  /// Admin Portal entry: admin wording, admin accounts only.
+  final bool isAdmin;
 
   @override
   State<AuthorityLoginScreen> createState() => _AuthorityLoginScreenState();
@@ -53,14 +57,17 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
       final user = res['data'] as Map<String, dynamic>?;
       final role = (user?['role'] ?? ApiService().userRole).toString().trim().toLowerCase();
 
-      // Enforce backend role: only official or admin may access Authority Dashboard
-      if (role != 'official' && role != 'admin') {
+      // Enforce backend role: the Admin Portal takes admins only; the Authority Portal takes officials (or admins)
+      final allowed = widget.isAdmin ? role == 'admin' : (role == 'official' || role == 'admin');
+      if (!allowed) {
         // Clear saved session immediately so unauthorized role is not retained
         await ApiService().logout();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Access denied: This portal is restricted to Municipal Authorities and Officials.'),
+          SnackBar(
+            content: Text(widget.isAdmin
+                ? 'Access denied: This portal is restricted to administrators.'
+                : 'Access denied: This portal is restricted to Municipal Authorities and Officials.'),
             backgroundColor: Colors.redAccent,
             duration: Duration(seconds: 4),
           ),
@@ -70,10 +77,12 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
 
       if (!mounted) return;
 
-      final officerName = user?['full_name']?.toString() ?? 'Officer';
+      final officerName = user?['full_name']?.toString() ?? (widget.isAdmin ? 'Admin' : 'Officer');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Welcome, $officerName! Authority session verified.'),
+          content: Text(widget.isAdmin
+              ? 'Welcome, $officerName! Admin session verified.'
+              : 'Welcome, $officerName! Authority session verified.'),
           backgroundColor: MedalTheme.primary,
           duration: const Duration(seconds: 3),
         ),
@@ -102,12 +111,16 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
               : 'Cannot connect to MEDAL server. Please check your network connection.';
           break;
         case 401:
-          msg = 'Invalid official email or password. Please try again.';
+          msg = widget.isAdmin
+              ? 'Invalid admin email or password. Please try again.'
+              : 'Invalid official email or password. Please try again.';
           break;
         case 403:
           msg = e.message.isNotEmpty
               ? e.message
-              : 'Access denied: Your account does not have Authority access.';
+              : (widget.isAdmin
+                  ? 'Access denied: Your account does not have Admin access.'
+                  : 'Access denied: Your account does not have Authority access.');
           break;
         case 400:
           msg = e.message.isNotEmpty ? e.message : 'Invalid request. Please check your credentials.';
@@ -173,8 +186,8 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                   // Seal / Icon
                   const MedalLogo(iconSize: 36),
                   const SizedBox(height: 14),
-                  const Text(
-                    "Authority Portal",
+                  Text(
+                    widget.isAdmin ? "Admin Portal" : "Authority Portal",
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
@@ -182,8 +195,10 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    "Municipal Officer & Department Grievance Redressal Desk",
+                  Text(
+                    widget.isAdmin
+                        ? "Verify authority applications & manage MEDAL"
+                        : "Municipal Officer & Department Grievance Redressal Desk",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13.5,
@@ -211,8 +226,8 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "Officer Sign In",
+                        Text(
+                          widget.isAdmin ? "Admin Sign In" : "Officer Sign In",
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -222,8 +237,8 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                         const SizedBox(height: 20),
 
                         // Official Email / Badge ID
-                        const Text(
-                          "Official Email or Badge ID",
+                        Text(
+                          widget.isAdmin ? "Admin Email" : "Official Email or Badge ID",
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -236,7 +251,7 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.badge_outlined,
                                 color: MedalTheme.slateBlue, size: 20),
-                            hintText: "officer@corporation.gov.in",
+                            hintText: widget.isAdmin ? "admin@medal.app" : "officer@corporation.gov.in",
                             hintStyle: const TextStyle(color: MedalTheme.gray, fontSize: 13),
                             filled: true,
                             fillColor: const Color(0xFFF8FAFC),
@@ -323,8 +338,8 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text(
-                                    "Sign In as Authority",
+                                : Text(
+                                    widget.isAdmin ? "Sign In as Admin" : "Sign In as Authority",
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.bold,
@@ -334,6 +349,7 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                         ),
                         const SizedBox(height: 20),
 
+                        if (!widget.isAdmin) ...[
                         const Divider(color: MedalTheme.lavenderBorder),
                         const SizedBox(height: 12),
 
@@ -369,6 +385,7 @@ class _AuthorityLoginScreenState extends State<AuthorityLoginScreen> {
                             ],
                           ),
                         ),
+                        ],
                       ],
                     ),
                   ),

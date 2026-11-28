@@ -548,7 +548,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   // 1. Profile hero (shared layout, same as every login)
-                  ProfileHeroCard(
+                  ListenableBuilder(
+                    listenable: CourseProgressStore.instance,
+                    builder: (context, _) => ProfileHeroCard(
+                    certified: MockAuthorityRepository.certificates.isNotEmpty,
                     roleLabel: 'Citizen',
                     name: fullName,
                     email: email,
@@ -559,6 +562,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onEdit: _showPhotoOptions,
                     badgeBackground: const Color(0xFFE8F4FD),
                     badgeForeground: primaryIndigo,
+                  ),
                   ),
 
                   const SizedBox(height: 14),

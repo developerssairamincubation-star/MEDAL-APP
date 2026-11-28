@@ -205,8 +205,28 @@ class TestSchoolIsolation:
         for who, other in (("principal_a", "b"), ("staff_a", "b"), ("principal_b", "a")):
             d = client.get("/institution/dashboard", headers=t["h"][who]).json()
             assert (d["total_staff"], d["total_students"]) == (1, 1)
-            assert len(d["recent_activity"]) == 2
+            assert len(d["recent_activity"]) == 1       # principal: their staff; teacher: their students
             assert all(f" {other}" not in a["name"] for a in d["recent_activity"])
+
+    def test_teacher_dashboard_only_shows_their_own_class(self, client, two_schools, make_user, auth, course, school):
+        t = two_schools
+        sch = t["staff_a"].school_id
+        other_teacher = make_user("staff", school_id=sch, full_name="Teacher a2")
+        other_student = make_user("student", school_id=sch, full_name="Student a2", teacher_id=other_teacher.id)
+        client.put(f"/student/chapters/{course[1].id}/completion", json={"completed": True}, headers=auth(other_student))
+
+        mine = client.get("/institution/dashboard", headers=t["h"]["staff_a"]).json()
+        assert mine["monitoring"] == "student" and mine["total_students"] == 1
+        assert [a["name"] for a in mine["recent_activity"]] == ["Student a"]
+
+        theirs = client.get("/institution/dashboard", headers=auth(other_teacher)).json()
+        assert theirs["total_students"] == 1
+        assert [a["name"] for a in theirs["recent_activity"]] == ["Student a2"]
+
+        # the principal still sees the whole school's staff, but no student activity
+        boss = client.get("/institution/dashboard", headers=t["h"]["principal_a"]).json()
+        assert boss["monitoring"] == "staff" and boss["total_staff"] == 2 and boss["total_students"] == 2
+        assert [a["name"] for a in boss["recent_activity"]] == ["Teacher a"]
 
     def test_id_swap_to_another_schools_member_is_404(self, client, two_schools):
         t = two_schools

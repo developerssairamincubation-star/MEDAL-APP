@@ -94,7 +94,7 @@ class PrincipalDashboardScreen extends ConsumerWidget {
               else ...[
                 OverviewStats(overview: data),
                 const SizedBox(height: 28),
-                RecentActivitySection(entries: data.recentActivity),
+                RecentActivitySection(entries: data.recentActivity, monitoringStaff: data.monitoringStaff),
               ],
               const SizedBox(height: 16),
             ],

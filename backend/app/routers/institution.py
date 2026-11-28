@@ -26,7 +26,7 @@ from app.models.student import (
 )
 from app.models.user import School, User
 from app.routers.auth import require_role
-from app.routers.student import _chapters_payload, _time_ago
+from app.routers.student import RECENT_ACTIVITY_LIMIT, _chapters_payload, _time_ago
 from app.services.email import EmailDeliveryError, EmailService, get_email_service
 from app.services.seek_chapters import get_seek_course
 from app.utils.security import hash_password
@@ -145,26 +145,39 @@ def institution_dashboard(
 ):
     school_id = _school_id(current_user)
     total = _total_chapters(db)
+
+    # The principal monitors the staff; a staff member monitors only their own class
+    # (the students under them), never other teachers' students.
+    is_staff = current_user.role == "staff"
+    monitored_role = "student" if is_staff else "staff"
+    teacher_id = current_user.id if is_staff else None
+
     staff = _members(db, "staff", school_id)
-    students = _members(db, "student", school_id)
+    students = _members(db, "student", school_id, teacher_id)
+    monitored = students if is_staff else staff
 
     now = datetime.now(timezone.utc)
-    active = sum(1 for s in students if s["last_active"] and now - datetime.fromisoformat(s["last_active"]) <= ACTIVE_WINDOW)
-    certified = sum(1 for m in staff + students if m["status"] == "completed")
-    pending = (
-        db.query(func.count(User.id))
-        .filter(User.role == "student", User.school_id == school_id, User.approval_status == "pending")
-        .scalar()
-        or 0
+    active = sum(1 for m in monitored if m["last_active"] and now - datetime.fromisoformat(m["last_active"]) <= ACTIVE_WINDOW)
+    certified = sum(1 for m in monitored if m["status"] == "completed")
+    pending_query = db.query(func.count(User.id)).filter(
+        User.role == monitored_role, User.school_id == school_id, User.approval_status == "pending"
     )
+    if teacher_id is not None:
+        pending_query = pending_query.filter(User.teacher_id == teacher_id)
+    pending = pending_query.scalar() or 0
 
-    rows = (
+    activity_query = (
         db.query(StudentChapterCompletion, StudentCourseChapter, User)
         .join(StudentCourseChapter, StudentCourseChapter.id == StudentChapterCompletion.chapter_id)
         .join(User, User.id == StudentChapterCompletion.user_id)
-        .filter(User.role.in_(["staff", "student"]), User.school_id == school_id)
+        .filter(User.role == monitored_role, User.school_id == school_id, User.is_active.is_(True))
+    )
+    if teacher_id is not None:
+        activity_query = activity_query.filter(User.teacher_id == teacher_id)
+    rows = (
+        activity_query
         .order_by(StudentChapterCompletion.completed_at.desc(), StudentChapterCompletion.id.desc())
-        .limit(10)
+        .limit(RECENT_ACTIVITY_LIMIT)
         .all()
     )
     recent = [
@@ -179,11 +192,12 @@ def institution_dashboard(
     ]
 
     return {
+        "monitoring": monitored_role,
         "total_staff": len(staff),
         "total_students": len(students),
         "certification_ready": certified,
         "active_students": active,
-        "inactive_students": len(students) - active,
+        "inactive_students": len(monitored) - active,
         "enrollment_pending": pending,
         "total_chapters": total,
         "recent_activity": recent,

@@ -53,7 +53,7 @@ abstract final class AppRoutes {
         institution: (context) => const InstitutionAppWrapper(),
         registrationRoleSelection: (context) => const RegistrationRoleSelectionScreen(),
         authorityLogin: (context) => const AuthorityLoginScreen(),
-        adminLogin: (context) => const AuthorityLoginScreen(),
+        adminLogin: (context) => const AuthorityLoginScreen(isAdmin: true),
         authorityRegister: (context) => const AuthorityRegisterScreen(),
         authorityMain: (context) => const AuthorityMainScreen(),
         adminApplicationsList: (context) => const AdminAuthorityApplicationsListScreen(),

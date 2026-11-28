@@ -297,32 +297,6 @@ class _InstitutionLoginScreenState
                                 isLoading: authState.isLoading,
                                 onPressed: _handleSignIn,
                               ),
-                              const SizedBox(height: 20),
-
-                              // ── Don't have an account ? Sign up ─────
-                              GestureDetector(
-                                onTap: () => context.push(AppRoutes.studentRegister),
-                                child: Text.rich(
-                                  TextSpan(
-                                    text: "Don't have a account ? ",
-                                    style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      color: const Color(0xFF64748B),
-                                    ),
-                                    children: [
-                                      TextSpan(
-                                        text: 'Sign up',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF0467B6),
-                                          decoration: TextDecoration.underline,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ),

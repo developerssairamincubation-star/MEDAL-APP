@@ -28,6 +28,8 @@ from app.utils.security import create_user_token, hash_password, verify_password
 logger = logging.getLogger("medal.student")
 router = APIRouter(prefix="/student", tags=["Student"])
 
+RECENT_ACTIVITY_LIMIT = 3  # every dashboard's "Recent Activity" shows only the latest few entries
+
 
 # ── Schemas ─────────────────────────────────────────────────────────────
 
@@ -116,6 +118,29 @@ def _sync_enrollment(db: Session, user_id: int, course_id: int):
     enr.status = "completed" if total and completed == total else "enrolled"
     db.commit()
     return enr
+
+
+def _issue_certificate(db: Session, user_id: int, course: StudentCourse) -> StudentCertificate:
+    """The user's certificate for a completed course; created once, then reused."""
+    cert_no = f"MED-C{course.id}-U{user_id}"
+    cert = db.query(StudentCertificate).filter(
+        StudentCertificate.user_id == user_id,
+        StudentCertificate.certificate_no == cert_no,
+    ).first()
+    if not cert:
+        when = datetime.now(timezone.utc)
+        cert = StudentCertificate(
+            user_id=user_id,
+            title=course.title,
+            certificate_no=cert_no,
+            completed_date_str=f"COMPLETED {when.strftime('%b %Y').upper()}",
+            issuing_institution=course.provider or "Academic Excellence Academy",
+            badge_type="verified",
+        )
+        db.add(cert)
+        db.commit()
+        db.refresh(cert)
+    return cert
 
 
 def _minutes(duration: str) -> int:
@@ -324,7 +349,7 @@ def get_student_dashboard(
         .join(StudentCourseChapter, StudentCourseChapter.id == StudentChapterCompletion.chapter_id)
         .filter(StudentChapterCompletion.user_id == current_user.id)
         .order_by(StudentChapterCompletion.completed_at.desc(), StudentChapterCompletion.id.desc())
-        .limit(5)
+        .limit(RECENT_ACTIVITY_LIMIT)
         .all()
     )
     recent_activity = [
@@ -524,6 +549,8 @@ def set_chapter_completion(
     enr = _sync_enrollment(db, current_user.id, chapter.course_id)
     if enr.status == "completed" and not was_done:
         course = db.query(StudentCourse).filter(StudentCourse.id == chapter.course_id).first()
+        if course:
+            _issue_certificate(db, current_user.id, course)   # issued the moment the course hits 100%
         db.add(StudentNotification(
             user_id=current_user.id,
             category="Certificate Issued",
@@ -683,25 +710,7 @@ def get_student_certificates(
         course = db.query(StudentCourse).filter(StudentCourse.id == enr.course_id).first()
         if not course:
             continue
-        cert_no = f"MED-C{course.id}-U{current_user.id}"
-        cert = db.query(StudentCertificate).filter(
-            StudentCertificate.user_id == current_user.id,
-            StudentCertificate.certificate_no == cert_no,
-        ).first()
-        if not cert:
-            when = datetime.now(timezone.utc)
-            cert = StudentCertificate(
-                user_id=current_user.id,
-                title=course.title,
-                certificate_no=cert_no,
-                completed_date_str=f"COMPLETED {when.strftime('%b %Y').upper()}",
-                issuing_institution=course.provider or "Academic Excellence Academy",
-                badge_type="verified",
-            )
-            db.add(cert)
-            db.commit()
-            db.refresh(cert)
-        issued.append(cert)
+        issued.append(_issue_certificate(db, current_user.id, course))
 
     issued.sort(key=lambda c: c.id, reverse=True)
     return [

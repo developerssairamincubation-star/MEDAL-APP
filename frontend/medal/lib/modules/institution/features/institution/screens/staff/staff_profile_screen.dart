@@ -76,6 +76,7 @@ class StaffProfileScreen extends ConsumerWidget {
           children: [
             // ── Profile hero (shared layout, same as every login) ──
             ProfileHeroCard(
+              certified: own.maybeWhen(data: (o) => o.certificates > 0, orElse: () => false),
               roleLabel: 'Staff',
               name: fullName,
               email: (user['email'] ?? '').toString(),

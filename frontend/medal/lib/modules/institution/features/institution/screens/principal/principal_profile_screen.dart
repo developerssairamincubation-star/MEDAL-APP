@@ -40,6 +40,7 @@ class PrincipalProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ApiService().currentUser ?? const <String, dynamic>{};
     final overview = ref.watch(institutionOverviewProvider);
+    final own = ref.watch(ownProgressProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -51,6 +52,7 @@ class PrincipalProfileScreen extends ConsumerWidget {
           children: [
             // ── Profile hero (shared layout, same as every login) ──
             ProfileHeroCard(
+              certified: own.maybeWhen(data: (o) => o.certificates > 0, orElse: () => false),
               roleLabel: 'Principal',
               name: (user['full_name'] ?? '').toString(),
               email: (user['email'] ?? '').toString(),

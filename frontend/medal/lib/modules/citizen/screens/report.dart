@@ -1,4 +1,5 @@
 import 'package:medal/widgets/medal_dialog.dart';
+import 'package:medal/widgets/emoji_picker_sheet.dart';
 import 'package:medal/widgets/mention_text_field.dart';
 import 'package:medal/widgets/official_picker_sheet.dart';
 import 'package:flutter/foundation.dart';
@@ -368,15 +369,15 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   /// Types "@" at the cursor so the official autocomplete opens.
-  void _insertAtSymbol() {
+  Future<void> _pickEmoji() async {
+    final emoji = await showEmojiPicker(context);
+    if (emoji == null || !mounted) return;
     final text = descriptionController.text;
     final sel = descriptionController.selection;
     final at = sel.isValid ? sel.baseOffset.clamp(0, text.length) : text.length;
-    final needsSpace = at > 0 && !RegExp(r'\s').hasMatch(text[at - 1]);
-    final insert = needsSpace ? ' @' : '@';
     descriptionController.value = TextEditingValue(
-      text: text.replaceRange(at, at, insert),
-      selection: TextSelection.collapsed(offset: at + insert.length),
+      text: text.replaceRange(at, at, emoji),
+      selection: TextSelection.collapsed(offset: at + emoji.length),
     );
   }
 
@@ -429,7 +430,23 @@ class _ReportScreenState extends State<ReportScreen> {
             mimeType: _selectedImage!.mimeType,
           );
           finalImageUrl = uploadedPath;
-        } catch (_) {}
+        } catch (e) {
+          // Don't file the grievance without its photo and pretend all went well.
+          if (!mounted) return;
+          final reason = e is ApiException && e.message.isNotEmpty ? e.message : '$e';
+          setState(() {
+            _isSubmitting = false;
+            _errorMessage = "Your photo could not be uploaded, so the grievance was not submitted. $reason";
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Photo upload failed. Please try again."),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
       }
 
       final resolvedLocation = _confirmedLocation!.address.isNotEmpty
@@ -858,18 +875,14 @@ class _ReportScreenState extends State<ReportScreen> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               InkWell(
-                                key: const Key('insert_mention_button'),
+                                key: const Key('insert_emoji_button'),
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: _insertAtSymbol,
+                                onTap: _pickEmoji,
                                 child: const Padding(
-                                  padding: EdgeInsets.all(2),
-                                  child: Icon(Icons.alternate_email, size: 17, color: Color(0xFF0467B6)),
+                                  padding: EdgeInsets.all(4),
+                                  child: Icon(Icons.sentiment_satisfied_alt, size: 20, color: Color(0xFF0467B6)),
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              const Icon(Icons.sentiment_satisfied_alt, size: 17, color: Color(0xFF94A3B8)),
-                              const SizedBox(width: 10),
-                              const Icon(Icons.send_rounded, size: 17, color: Color(0xFF94A3B8)),
                             ],
                           ),
                         ),

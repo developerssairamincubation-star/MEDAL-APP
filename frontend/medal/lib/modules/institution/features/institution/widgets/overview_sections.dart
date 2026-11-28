@@ -17,6 +17,7 @@ class OverviewStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final who = overview.monitoringStaff ? 'staff' : 'students';
     return Column(
       children: [
         Row(
@@ -57,7 +58,7 @@ class OverviewStats extends StatelessWidget {
             Expanded(
               child: CustomMiniStatCard(
                 count: overview.activeStudents,
-                label: 'Active students',
+                label: 'Active $who',
                 badgeLabel: 'ACTIVE',
                 accentColor: AppTheme.accentPurple,
                 badgeBgColor: AppTheme.statusInProgressLight,
@@ -72,7 +73,7 @@ class OverviewStats extends StatelessWidget {
             Expanded(
               child: CustomMiniStatCard(
                 count: overview.inactiveStudents,
-                label: 'Inactive students',
+                label: 'Inactive $who',
                 badgeLabel: 'INACTIVE',
                 accentColor: AppTheme.accentRed,
                 badgeBgColor: AppTheme.statusInactiveLight,
@@ -98,9 +99,10 @@ class OverviewStats extends StatelessWidget {
 }
 
 class RecentActivitySection extends StatelessWidget {
-  const RecentActivitySection({super.key, required this.entries});
+  const RecentActivitySection({super.key, required this.entries, this.monitoringStaff = false});
 
   final List<ActivityEntry> entries;
+  final bool monitoringStaff;
 
   @override
   Widget build(BuildContext context) {
@@ -140,12 +142,14 @@ class RecentActivitySection extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              'No activity yet. Completed chapters will show up here.',
+              monitoringStaff
+                  ? 'No staff activity yet. Chapters your staff complete will show up here.'
+                  : 'No activity yet. Chapters your students complete will show up here.',
               style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary),
             ),
           )
         else
-          ...entries.map(
+          ...entries.take(3).map(
             (a) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: ActivityFeedItem(

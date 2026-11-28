@@ -102,6 +102,8 @@ class ActivityEntry {
 }
 
 class InstitutionOverview {
+  /// Who the cards and activity feed describe: 'staff' for the principal, 'student' for a teacher.
+  final String monitoring;
   final int totalStaff;
   final int totalStudents;
   final int certificationReady;
@@ -111,6 +113,7 @@ class InstitutionOverview {
   final List<ActivityEntry> recentActivity;
 
   const InstitutionOverview({
+    this.monitoring = 'student',
     required this.totalStaff,
     required this.totalStudents,
     required this.certificationReady,
@@ -122,6 +125,7 @@ class InstitutionOverview {
 
   factory InstitutionOverview.fromJson(Map<String, dynamic> json) =>
       InstitutionOverview(
+        monitoring: (json['monitoring'] ?? 'student') as String,
         totalStaff: (json['total_staff'] ?? 0) as int,
         totalStudents: (json['total_students'] ?? 0) as int,
         certificationReady: (json['certification_ready'] ?? 0) as int,
@@ -132,6 +136,8 @@ class InstitutionOverview {
             .map((e) => ActivityEntry.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
+
+  bool get monitoringStaff => monitoring == 'staff';
 
   bool get isEmpty => totalStaff == 0 && totalStudents == 0;
 }

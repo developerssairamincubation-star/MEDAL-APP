@@ -139,7 +139,7 @@ class TestBulkCsv:
 class TestPrincipalDashboard:
     def test_empty_state_no_course_no_members(self, client, principal, auth):
         d = client.get("/institution/dashboard", headers=auth(principal)).json()
-        assert d == {"total_staff": 0, "total_students": 0, "certification_ready": 0, "active_students": 0,
+        assert d == {"monitoring": "staff", "total_staff": 0, "total_students": 0, "certification_ready": 0, "active_students": 0,
                      "inactive_students": 0, "enrollment_pending": 0, "total_chapters": 0, "recent_activity": []}
 
     def test_empty_state_with_course_but_no_progress(self, client, principal, auth, course, make_user):
@@ -166,9 +166,12 @@ class TestPrincipalDashboard:
 
         d = client.get("/institution/dashboard", headers=hp).json()
         assert d["total_staff"] == 2 and d["total_students"] == 3 and d["total_chapters"] == 4
+        # the principal's cards and feed monitor the staff, not the students
+        assert d["monitoring"] == "staff"
         assert d["certification_ready"] == 1                # only t1 completed everything
-        assert d["active_students"] == 1 and d["inactive_students"] == 2
-        assert len(d["recent_activity"]) == 7               # 4 + 2 + 1 completions
+        assert d["active_students"] == 1 and d["inactive_students"] == 1   # t1 active, t2 never started
+        assert len(d["recent_activity"]) == 3               # t1's latest three completions (capped); no student activity
+        assert all(a["role"] == "staff" and a["name"] == "Alpha" for a in d["recent_activity"])
         assert all(a["action"].startswith("Completed chapter: ") for a in d["recent_activity"])
 
         by_name = {m["name"]: m for m in client.get("/institution/staff", headers=hp).json()}
@@ -180,15 +183,46 @@ class TestPrincipalDashboard:
         assert studs["S Two"]["completed_chapters"] == 1 and studs["S Three"]["completed_chapters"] == 0
         assert "S One" in studs and len(studs) == 3
 
-    def test_recent_activity_is_capped_and_newest_first(self, client, principal, auth, course, make_user):
-        users = [make_user("student", full_name=f"S{i}") for i in range(4)]
+    def test_recent_activity_is_capped_at_three_and_newest_first(self, client, principal, auth, course, make_user):
+        users = [make_user("staff", full_name=f"T{i}") for i in range(4)]
         for u in users:
             for c in course:
                 _complete(client, auth(u), c.id)
         act = client.get("/institution/dashboard", headers=auth(principal)).json()["recent_activity"]
-        assert len(act) == 10
+        assert len(act) == 3                                  # dashboards only show the latest three
         times = [a["completed_at"] for a in act]
         assert times == sorted(times, reverse=True)
+
+    def test_completing_the_course_issues_the_certificate_and_raises_the_ready_count(
+            self, client, principal, auth, course, make_user, db):
+        from app.models.student import StudentCertificate
+        teacher = make_user("staff", full_name="Tara")
+        student = make_user("student", full_name="Stu", teacher_id=teacher.id)
+        hp, ht, hs = auth(principal), auth(teacher), auth(student)
+        ids = [c.id for c in course]
+
+        def ready(h):
+            return client.get("/institution/dashboard", headers=h).json()["certification_ready"]
+
+        for c in ids[:-1]:                                    # 3 of 4 chapters: not certified yet
+            _complete(client, hs, c)
+        assert client.get("/student/certificates", headers=hs).json() == []
+        assert ready(ht) == 0
+
+        _complete(client, hs, ids[-1])                        # 100%: certificate exists straight away
+        assert db.query(StudentCertificate).filter_by(user_id=student.id).count() == 1
+        assert len(client.get("/student/certificates", headers=hs).json()) == 1
+        assert ready(ht) == 1                                 # the teacher's Certification Ready counts the student
+        assert ready(hp) == 0                                 # the principal monitors staff, who haven't finished
+
+        for c in ids:                                         # the teacher finishes too
+            _complete(client, ht, c)
+        assert len(client.get("/student/certificates", headers=ht).json()) == 1
+        assert ready(hp) == 1
+
+        _complete(client, hs, ids[0], completed=False)        # un-completing withdraws the certificate
+        assert client.get("/student/certificates", headers=hs).json() == []
+        assert ready(ht) == 0
 
     @missing("dashboard has no per-class performance metric (no class concept in the data model); only per-member "
              "chapter progress. Spec item 10 asks for class performance.")
@@ -291,8 +325,10 @@ class TestStudentCourse:
         assert tv["member"]["completed_chapters"] == 1 and tv["member"]["progress_pct"] == 0.25
         pv = [m for m in client.get("/institution/students", headers=auth(principal)).json() if m["id"] == s["id"]][0]
         assert pv["completed_chapters"] == 1 and pv["status"] == "in_progress"
-        dash = client.get("/institution/dashboard", headers=auth(principal)).json()
+        # the teacher's feed shows their student's chapter; the principal's feed tracks staff only
+        dash = client.get("/institution/dashboard", headers=auth(teacher)).json()
         assert dash["recent_activity"][0]["action"] == "Completed chapter: C1"
+        assert client.get("/institution/dashboard", headers=auth(principal)).json()["recent_activity"] == []
 
     def test_completion_is_idempotent_and_reversible(self, client, register_student, course):
         s = register_student()

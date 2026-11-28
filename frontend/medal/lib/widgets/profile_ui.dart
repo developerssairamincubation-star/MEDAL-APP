@@ -11,7 +11,7 @@ const Color _blue = Color(0xFF0467B6);
 const Color _navy = Color(0xFF111C2D);
 
 /// Profile hero card: role badge, avatar with edit pencil, name, "Certified
-/// user", email + phone rows and an optional footer line (e.g. points).
+/// user" / "Uncertified user", email + phone rows and an optional footer line (e.g. points).
 class ProfileHeroCard extends StatelessWidget {
   const ProfileHeroCard({
     super.key,
@@ -24,7 +24,7 @@ class ProfileHeroCard extends StatelessWidget {
     this.isUploading = false,
     this.badgeBackground = const Color(0xFFF3E8FF),
     this.badgeForeground = const Color(0xFF7C3AED),
-    this.showCertified = true,
+    this.certified = false,
     this.pointsText,
   });
 
@@ -39,7 +39,10 @@ class ProfileHeroCard extends StatelessWidget {
   final bool isUploading;
   final Color badgeBackground;
   final Color badgeForeground;
-  final bool showCertified;
+
+  /// True once the user has completed the course to 100%; shows "Certified user",
+  /// otherwise "Uncertified user".
+  final bool certified;
   final String? pointsText;
 
   @override
@@ -158,24 +161,27 @@ class ProfileHeroCard extends StatelessWidget {
               color: _navy,
             ),
           ),
-          if (showCertified) ...[
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.check_circle_rounded, size: 14, color: _blue),
-                const SizedBox(width: 5),
-                Text(
-                  'Certified user',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF475569),
-                  ),
+          const SizedBox(height: 4),
+          Row(
+            key: Key(certified ? 'profile_certified_user' : 'profile_uncertified_user'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                certified ? Icons.check_circle_rounded : Icons.cancel_outlined,
+                size: 14,
+                color: certified ? _blue : const Color(0xFF94A3B8),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                certified ? 'Certified user' : 'Uncertified user',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF475569),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           _infoRow(Icons.mail_outline_rounded, email),
           if (phone != null && phone!.trim().isNotEmpty) ...[

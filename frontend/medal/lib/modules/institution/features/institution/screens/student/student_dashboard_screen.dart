@@ -451,7 +451,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   ),
                 )
               else
-                ..._recentActivity.map((act) {
+                ..._recentActivity.take(3).map((act) {
                   final rawId = act['course_id'] ?? 1;
                   final courseId = rawId is int ? rawId : int.tryParse(rawId.toString()) ?? 1;
                   return Padding(

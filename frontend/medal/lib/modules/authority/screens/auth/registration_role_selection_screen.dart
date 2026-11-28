@@ -42,7 +42,21 @@ class RegistrationRoleSelectionScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Column(
                     children: [
-                      const SizedBox(height: 38),
+                      const SizedBox(height: 8),
+
+                      // Back button, left-aligned above the brand header
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          key: const Key('role_selection_back_button'),
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          color: MedalTheme.darkNavy,
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
 
                       // MEDAL Brand Header
                       Row(
