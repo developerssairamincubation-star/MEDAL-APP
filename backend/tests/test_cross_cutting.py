@@ -15,7 +15,7 @@ ROLES = ["citizen", "official", "admin", "principal", "staff", "student"]
 
 # Intentionally public (login/sign-up flows, probes, API docs, public community feed).
 INTENDED_PUBLIC = {
-    "/", "/health", "/register", "/login", "/forgot-password", "/verify-otp", "/resend-otp",
+    "/", "/health", "/health/db", "/register", "/login", "/forgot-password", "/verify-otp", "/resend-otp",
     "/reset-password", "/authority/register", "/student/register",
 }
 # Public but should not be (see BUG-03/04/22/23).
@@ -214,3 +214,28 @@ class TestForgotPassword:
 
     def test_reset_with_bogus_token_rejected(self, client):
         assert client.post("/reset-password", json={"token": "bogus", "new_password": "Whatever-1"}).status_code == 400
+
+
+# ── Keep-warm probe ─────────────────────────────────────────────────────
+
+class TestDatabaseHealth:
+    def test_db_probe_answers_ok_without_a_token(self, client):
+        r = client.get("/health/db")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "ok" and body["database"] == "ok"
+        assert isinstance(body["db_ms"], int)
+        assert client.head("/health/db").status_code == 200
+
+    def test_db_probe_reports_503_without_leaking_details(self, client, monkeypatch):
+        import main
+
+        class Broken:
+            def connect(self):
+                raise RuntimeError("password=secret host=db.internal")
+
+        monkeypatch.setattr(main, "engine", Broken())
+        r = client.get("/health/db")
+        assert r.status_code == 503
+        assert r.json()["database"] == "unreachable"
+        assert "secret" not in r.text and "db.internal" not in r.text

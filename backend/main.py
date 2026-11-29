@@ -1,11 +1,16 @@
+import logging
 import os
+import time
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.routers.auth import router as auth_router
 from app.routers.complaint import router as complaint_router
@@ -41,6 +46,7 @@ app.include_router(student_router)
 app.include_router(officials_router)
 app.include_router(institution_router)
 
+from app.database.database import engine
 from app.services.seek_chapters import init_chapters
 
 
@@ -61,6 +67,32 @@ def health_check():
     Does no database or storage I/O so it answers instantly once the process is up.
     """
     return {"status": "ok", "service": "MEDAL API"}
+
+
+@app.api_route("/health/db", methods=["GET", "HEAD"])
+def database_health_check():
+    """Keep-warm probe that also wakes the database.
+
+    Runs a trivial query, so a scheduled ping (cron-job.org) keeps both the Render
+    web service and the database awake. Answers 503 without error details if the
+    database cannot be reached.
+    """
+    started = time.perf_counter()
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        logging.getLogger("medal.health").exception("Database health check failed")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unavailable", "service": "MEDAL API", "database": "unreachable"},
+        )
+    return {
+        "status": "ok",
+        "service": "MEDAL API",
+        "database": "ok",
+        "db_ms": round((time.perf_counter() - started) * 1000),
+    }
 
 
 @app.get("/health/storage")
