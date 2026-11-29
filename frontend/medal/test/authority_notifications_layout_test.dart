@@ -40,13 +40,15 @@ void main() {
     expect(find.byKey(const Key('notification_bell')), findsOneWidget);
   });
 
-  testWidgets('Red dot clears after opening Notifications, persists, back returns to caller', (tester) async {
+  testWidgets('No sample notifications: no red dot, empty page, back returns to caller', (tester) async {
     await openMain(tester);
-    expect(find.byKey(const Key('notification_unread_dot')), findsOneWidget);
+    expect(find.byKey(const Key('notification_unread_dot')), findsNothing);
 
     await tester.tap(find.byKey(const Key('notification_bell')));
     await tester.pumpAndSettle();
     expect(find.byType(AuthorityNotificationsScreen), findsOneWidget);
+    expect(find.byKey(const Key('notifications_empty')), findsOneWidget);
+    expect(find.textContaining('John Doe'), findsNothing);
     // No bottom navigation on the Notifications page
     expect(find.text('Dashboard'), findsNothing);
     expect(find.text('My Complaint'), findsNothing);
@@ -55,13 +57,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AuthorityNotificationsScreen), findsNothing);
     expect(find.byType(AuthorityMainScreen), findsOneWidget);
-    expect(find.byKey(const Key('notification_unread_dot')), findsNothing);
-
-    // "Reload": drop in-memory state; the stored per-user state must keep the dot cleared.
-    AuthorityNotificationState.instance.reset();
-    await tester.pumpWidget(const SizedBox());
-    await openMain(tester);
-    expect(find.byKey(const Key('notification_bell')), findsOneWidget);
     expect(find.byKey(const Key('notification_unread_dot')), findsNothing);
   });
 

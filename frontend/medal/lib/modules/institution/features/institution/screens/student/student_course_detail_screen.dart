@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import 'package:medal/core/seek/seek_chapter_viewer_screen.dart';
 import 'package:medal/core/services/api_service.dart';
 import 'package:medal/modules/institution/theme/app_theme.dart';
 import '../../widgets/student_shell_scaffold.dart';
@@ -102,17 +102,27 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
     }
   }
 
-  Future<void> _openChapterLink(String url) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } catch (_) {}
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open this chapter link.')),
-      );
+  /// Opens a chapter in the in-app viewer. A chapter is completed only from
+  /// there, once every video in it has been watched. A chapter with no link
+  /// has nothing to watch, so it is ticked directly.
+  Future<void> _openChapter(Map<String, dynamic> chapter) async {
+    final url = (chapter['url'] ?? '').toString();
+    final isDone = chapter['completed'] == true;
+    if (url.isEmpty) {
+      await _setChapterCompleted(chapter, !isDone);
+      return;
+    }
+    final completed = await SeekChapterViewerScreen.open(
+      context,
+      title: (chapter['title'] ?? 'Chapter').toString(),
+      url: url,
+      alreadyCompleted: isDone,
+    );
+    if (completed && !isDone && mounted) {
+      await _setChapterCompleted(chapter, true);
     }
   }
+
 
   Future<void> _fetchCourseDetail() async {
     try {
@@ -297,7 +307,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Select a lesson below to view syllabus content, study materials, and track module completion.',
+                        'Open a chapter to study it here in the app. A chapter is ticked once you have watched all of its videos.',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: const Color(0xFF64748B),
@@ -318,7 +328,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
 
                         IconData typeIcon = Icons.menu_book_rounded;
                         if (lType == 'video') typeIcon = Icons.play_circle_outline_rounded;
-                        if (lType == 'quiz') typeIcon = Icons.quiz_outlined;
+                        if (lType == 'quiz' || lType == 'survey') typeIcon = Icons.quiz_outlined;
                         if (lType == 'practice') typeIcon = Icons.handyman_outlined;
                         if (lType == 'case_study') typeIcon = Icons.analytics_outlined;
 
@@ -336,13 +346,8 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
                               onTap: () async {
-                                // A chapter with a link opens it; one without toggles completion.
-                                if (lUrl.isNotEmpty) {
-                                  _openChapterLink(lUrl);
-                                } else {
-                                  await _setChapterCompleted(lesson, !isDone);
-                                  setSheetState(() {});
-                                }
+                                await _openChapter(lesson);
+                                setSheetState(() {});
                               },
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
@@ -378,7 +383,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '$lDur  •  ${lType.toString().toUpperCase()}',
+                                            [if (lDur.toString().isNotEmpty) lDur, lType.toString().toUpperCase()].join('  •  '),
                                             style: GoogleFonts.inter(
                                               fontSize: 11,
                                               color: const Color(0xFF64748B),
@@ -392,7 +397,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                                       key: Key('chapter_toggle_${lesson['id']}'),
                                       borderRadius: BorderRadius.circular(8),
                                       onTap: () async {
-                                        await _setChapterCompleted(lesson, !isDone);
+                                        await _openChapter(lesson);
                                         setSheetState(() {});
                                       },
                                       child: Container(
@@ -402,7 +407,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                         ),
                                         child: Text(
-                                          isDone ? 'Done' : 'Mark done',
+                                          isDone ? 'Done' : (lUrl.isEmpty ? 'Mark done' : 'Start'),
                                           style: GoogleFonts.inter(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,

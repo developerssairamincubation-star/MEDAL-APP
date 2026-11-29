@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/seek/seek_chapter_viewer_screen.dart';
 import '../../../../core/services/course_progress_store.dart';
 import '../../models/authority_models.dart';
 
@@ -23,10 +24,19 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
     CourseProgressStore.instance.ensureLoaded();
   }
 
-  Future<void> _toggleLesson(SeekLesson lesson) {
-    return CourseProgressStore.instance.setLessonDone(
+  /// Opens the lesson in the chapter viewer. It is ticked only when the viewer
+  /// reports that every video in it was watched.
+  Future<void> _openLesson(SeekLesson lesson) async {
+    final completed = await SeekChapterViewerScreen.open(
+      context,
+      title: lesson.title,
+      url: lesson.url,
+      alreadyCompleted: lesson.completed,
+    );
+    if (!completed) return;
+    await CourseProgressStore.instance.setLessonDone(
       lesson.key,
-      !lesson.completed,
+      true,
       courseId: SeekCourseContent.courseId,
       allLessonKeys: SeekCourseContent.allLessonKeys,
     );
@@ -61,6 +71,7 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
       case 'video':
         return Icons.play_circle_outline_rounded;
       case 'quiz':
+      case 'survey':
         return Icons.quiz_outlined;
       case 'practice':
         return Icons.science_outlined;
@@ -81,8 +92,8 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
 
   Widget _buildScaffold(BuildContext context) {
     final progress = SeekCourseContent.progress;
-    final finished = SeekCourseContent.completedLessons ==
-        SeekCourseContent.totalLessons;
+    final finished =
+        SeekCourseContent.completedLessons == SeekCourseContent.totalLessons;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFD),
       appBar: AppBar(
@@ -223,8 +234,9 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Open a module and tap the circle next to a lesson when you finish it. '
-                'Your certificate is issued once every lesson is done.',
+                'Open a lesson to study it here in the app. A lesson is ticked once you have '
+                'watched all of its videos. Your certificate is issued once every lesson is done. '
+                'Plan for about ${SeekCourseContent.recommendedTime} in total.',
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   height: 1.35,
@@ -314,7 +326,7 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                '${m.duration} • ${m.lessons.length} lessons • $status',
+                '${m.lessons.length} lessons • $status',
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -336,35 +348,28 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
                 ),
               ),
               ...m.lessons.map(
-                (l) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Icon(_lessonIcon(l.type), size: 18, color: _blue),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l.title,
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: const Color(0xFF1E293B),
+                (l) => InkWell(
+                  key: Key('lesson_open_${l.id}'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _openLesson(l),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(
+                      children: [
+                        Icon(_lessonIcon(l.type), size: 18, color: _blue),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l.title,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: const Color(0xFF1E293B),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l.duration,
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          color: const Color(0xFF94A3B8),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        key: Key('lesson_toggle_${l.number}'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => _toggleLesson(l),
-                        child: Padding(
+                        const SizedBox(width: 6),
+                        Padding(
+                          key: Key('lesson_status_${l.id}'),
                           padding: const EdgeInsets.all(4),
                           child: Icon(
                             l.completed
@@ -376,8 +381,8 @@ class _AuthoritySeekCourseScreenState extends State<AuthoritySeekCourseScreen> {
                                 : const Color(0xFFCBD5E1),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

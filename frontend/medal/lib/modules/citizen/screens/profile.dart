@@ -556,7 +556,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     name: fullName,
                     email: email,
                     phone: phone,
-                    pointsText: 'You have earned 35 points!',
                     photoUrl: resolvedPhotoUrl,
                     isUploading: _isUploadingPhoto,
                     onEdit: _showPhotoOptions,

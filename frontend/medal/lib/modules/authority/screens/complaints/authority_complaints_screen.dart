@@ -12,6 +12,11 @@ import '../../widgets/authority_filter_tabs.dart';
 class AuthorityComplaintsScreen extends StatefulWidget {
   const AuthorityComplaintsScreen({super.key});
 
+  /// Widget tests set this to show sample complaints when the API returns none.
+  /// Signed-in officers only ever see their real complaints.
+  @visibleForTesting
+  static List<AuthorityComplaint>? debugSampleComplaints;
+
   @override
   State<AuthorityComplaintsScreen> createState() =>
       _AuthorityComplaintsScreenState();
@@ -142,7 +147,7 @@ class _AuthorityComplaintsScreenState extends State<AuthorityComplaintsScreen> {
   List<AuthorityComplaint> get _filteredComplaints {
     final source = _apiComplaints.isNotEmpty
         ? _apiComplaints
-        : MockAuthorityRepository.complaints;
+        : (AuthorityComplaintsScreen.debugSampleComplaints ?? const []);
 
     return source.where((complaint) {
       if (_selectedStatusFilter == 'Assigned') {

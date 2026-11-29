@@ -182,12 +182,7 @@ class _AuthorityDashboardScreenState extends State<AuthorityDashboardScreen> {
   }
 
   String _formatTime(dynamic dateStr, int id) {
-    if (dateStr == null) {
-      if (id == 101) return "2 hours ago";
-      if (id == 102) return "5 hours ago";
-      if (id == 103) return "12 hours ago";
-      return "Recently";
-    }
+    if (dateStr == null) return "Recently";
     try {
       final dt = DateTime.parse(dateStr.toString()).toLocal();
       final diff = DateTime.now().difference(dt);

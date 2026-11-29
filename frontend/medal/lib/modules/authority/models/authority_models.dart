@@ -2,6 +2,7 @@
 // Data models and mock datasets for the MEDAL Authority Module.
 // NOTE: Mock data is utilized here until Phase 2 backend APIs are connected.
 
+import '../../../core/services/api_service.dart';
 import '../../../core/services/course_progress_store.dart';
 import 'package:flutter/material.dart';
 import '../../../core/utils/location_text.dart';
@@ -68,6 +69,7 @@ class AuthorityComplaint {
   final String reportedBy;
   final String reportedByRole; // 'Citizen' or 'Authority'
   final String? citizenProfileImageUrl;
+
   /// Server-side permission: true only when this authority is tagged on the complaint.
   final bool canUpdateStatus;
   String? officerNotes;
@@ -287,17 +289,16 @@ class AuthorityCourse {
 }
 
 class SeekLesson {
+  final String id;
   final String title;
-  final String type; // video | reading | quiz | practice | case_study
-  final String duration;
+  final String type; // video | survey
+  final String url; // the chapter's page in the official course
 
-  const SeekLesson(this.title, this.type, this.duration);
+  const SeekLesson(this.id, this.title, this.type, this.url);
 
-  /// Lesson number taken from the title, e.g. "1.1".
-  String get number => title.split(' ').first;
-  String get key => 'seek:$number';
+  String get key => 'seek:$id';
 
-  /// True once the signed-in user has marked this lesson done.
+  /// True once the signed-in user has completed this lesson (all its videos watched).
   bool get completed => CourseProgressStore.instance.isLessonDone(key);
 }
 
@@ -305,14 +306,12 @@ class SeekModule {
   final int number;
   final String title;
   final String summary;
-  final String duration;
   final List<SeekLesson> lessons;
 
   const SeekModule({
     required this.number,
     required this.title,
     required this.summary,
-    required this.duration,
     required this.lessons,
   });
 
@@ -320,127 +319,153 @@ class SeekModule {
   bool get isCompleted => completedLessons == lessons.length;
 }
 
-/// Content of the SEEK course shown in the Authority Academy.
+/// The SEEK course (UNESCO MGIEP, hosted on FramerSpace) as shown in the
+/// Authority and Citizen academies. Lessons open in the in-app chapter viewer.
+/// Keep in step with backend/data/seek_course_chapters.json (Institution portal).
 class SeekCourseContent {
   static const String title =
       'Social Emotional Education:\nKnowledge to Practice (SEEK)';
   static const String provider = 'UNESCO MGIEP & MEdAL Academy';
-  static const String sourceUrl = 'https://mgiep.unesco.org/seek';
+  static const String sourceUrl =
+      'https://www.framerspace.com/course/-Mx9gV_of5-self-directed-emotional-learning-for-empathy-and-kindness-short-course?cid=64815e6241de0ce10ee9c717&tabValue=course-introduction';
   static const String courseId = 'seek';
   static String get plainTitle => title.replaceAll('\n', ' ');
 
+  /// UNESCO MGIEP recommends spending at least this long on the course.
+  static const String recommendedTime = '25-30 hours';
+
   // Written in our own words; see the official page for the original course.
   static const String description =
-      'SEEK is a self-paced programme on building social and emotional skills such as '
-      'empathy, kindness and self-awareness. This version for officers links those skills '
-      'to everyday public service: listening to citizens, handling grievances fairly and '
-      'responding with care.';
+      'SEEK is a self-paced UNESCO MGIEP course that builds human values such as empathy, '
+      'mindfulness and compassion as practical skills. It starts with the ideas behind social and '
+      'emotional learning, then works through eight skills in two series: looking after yourself, '
+      'and relating to others.';
 
   static const List<String> outcomes = [
-    'Recognise your own emotions and how they shape decisions at work',
-    'Practise empathy when reading and responding to citizen grievances',
-    'Align local issues with the UN Sustainable Development Goals',
-    'Communicate progress and outcomes to the public with clarity and kindness',
+    'Calm your body and mind, and notice your thoughts and emotions as they arise',
+    'Treat yourself with compassion and handle difficult emotions with balance',
+    'See the common humanity in others and practise forgiveness and gratitude',
+    'Respond to other people with empathy and compassion',
   ];
+
+  static const String _base =
+      'https://www.framerspace.com/course/-Mx9gV_of5-self-directed-emotional-learning-for-empathy-and-kindness-short-course/';
 
   static const List<SeekModule> modules = [
     SeekModule(
       number: 1,
-      title: 'Introduction & Civic Foundations',
-      summary: 'Why social and emotional skills matter in public service.',
-      duration: '35 mins',
+      title: 'Getting Started',
+      summary: 'What the course covers and the ideas it is built on.',
       lessons: [
         SeekLesson(
-          '1.1 Welcome to the SEEK Curriculum',
+          'intro',
+          'Course Introduction',
           'video',
-          '8 mins',
+          '${_base}I8L5mOnqm0?cid=64815e6241de0ce10ee9c717&mid=674989ded1823290086b92ad',
         ),
         SeekLesson(
-          '1.2 Principles of Civic Grievance Reporting',
-          'reading',
-          '12 mins',
+          'pre-survey',
+          'Pre-Course Survey',
+          'survey',
+          '${_base}AkDX08KcVx?cid=64815e6241de0ce10ee9c717&mid=66cec7e15d4fa59a851df50c',
         ),
         SeekLesson(
-          '1.3 Foundational Quiz: Ethics & Privacy',
-          'quiz',
-          '15 mins',
+          'foundations',
+          'Foundational Concepts',
+          'video',
+          '${_base}OLUO3sDXr6?cid=64815e6241de0ce10ee9c717&mid=66cd636893368bc47c70e45e',
         ),
       ],
     ),
     SeekModule(
       number: 2,
-      title: 'SDG Alignment & Frameworks',
-      summary: 'Connecting local complaints to global development goals.',
-      duration: '45 mins',
+      title: 'Series One: Self Cultivation',
+      summary:
+          'Skills for your own well-being: calm, awareness and self-compassion.',
       lessons: [
         SeekLesson(
-          '2.1 Mapping Local Issues to UN SDG Targets',
+          'skill-1',
+          'Skill 1: Calming Body and Mind',
           'video',
-          '14 mins',
+          '${_base}bbMTrmGFWc?cid=64815e6241de0ce10ee9c717&mid=648950d2b9486bf12896261f',
         ),
         SeekLesson(
-          '2.2 Sanitation, Clean Water & Infrastructure (SDG 6 & 9)',
-          'reading',
-          '10 mins',
+          'skill-2',
+          'Skill 2: Ethical Mindfulness',
+          'video',
+          '${_base}HtqF-2McWt?cid=64815e6241de0ce10ee9c717&mid=648950eab9486bf1289684d7',
         ),
         SeekLesson(
-          '2.3 Sustainable Communities (SDG 11) in Action',
-          'reading',
-          '11 mins',
+          'skill-3',
+          'Skill 3: Emotional Awareness',
+          'video',
+          '${_base}QNnphU8rt7?cid=64815e6241de0ce10ee9c717&mid=64895103c4378a49c66ab464',
         ),
         SeekLesson(
-          '2.4 Assessment: Identifying SDG Indicators',
-          'quiz',
-          '10 mins',
+          'skill-4',
+          'Skill 4: Self-Compassion',
+          'video',
+          '${_base}3snNeTlls2?cid=64815e6241de0ce10ee9c717&mid=6489511ac4378a49c66b038d',
         ),
       ],
     ),
     SeekModule(
       number: 3,
-      title: 'Field Verification & Evidence Gathering',
-      summary: 'Verifying reports on the ground with accuracy and respect.',
-      duration: '40 mins',
+      title: 'Series Two: Relating to Others',
+      summary:
+          'Skills for better relationships: fairness, forgiveness, empathy and compassion.',
       lessons: [
         SeekLesson(
-          '3.1 Accurate Geolocation & GPS Coordinate Tagging',
+          'skill-5',
+          'Skill 5: Impartiality and Common Humanity',
           'video',
-          '10 mins',
+          '${_base}5ABzVY8GIv?cid=64815e6241de0ce10ee9c717&mid=64895141b9486bf1289799e2',
         ),
         SeekLesson(
-          '3.2 High-Fidelity Photo Documentation Protocols',
-          'reading',
-          '15 mins',
+          'skill-6',
+          'Skill 6: Forgiveness and Gratitude',
+          'video',
+          '${_base}Av9W7ygK1B?cid=64815e6241de0ce10ee9c717&mid=648951585008a15d113e9afe',
         ),
-        SeekLesson('3.3 Verification Lab Exercise', 'practice', '15 mins'),
+        SeekLesson(
+          'skill-7',
+          'Skill 7: Empathic Concern',
+          'video',
+          '${_base}TtQWVd93Qr?cid=64815e6241de0ce10ee9c717&mid=6489516fc4378a49c66bac26',
+        ),
+        SeekLesson(
+          'skill-8',
+          'Skill 8: Compassion',
+          'video',
+          '${_base}SWQ2qG9jx3?cid=64815e6241de0ce10ee9c717&mid=6489518ab9486bf12898b45a',
+        ),
       ],
     ),
     SeekModule(
       number: 4,
-      title: 'Institutional Response & Public Accountability',
-      summary: 'Escalation, transparency and closing the loop with citizens.',
-      duration: '50 mins',
+      title: 'Wrapping Up',
+      summary: 'How the skills fit together, and the closing survey.',
       lessons: [
         SeekLesson(
-          '4.1 Municipal Authority Escalation Paths',
+          'conclusion',
+          'Course Conclusion',
           'video',
-          '15 mins',
+          '${_base}ZTQgR8WPAo?cid=64815e6241de0ce10ee9c717&mid=6489509e3c4401346df44c72',
         ),
         SeekLesson(
-          '4.2 Collaborative Public Commenting & Moderation',
-          'reading',
-          '15 mins',
-        ),
-        SeekLesson(
-          '4.3 Case Analysis: Resolution from Submission to Sign-Off',
-          'case_study',
-          '20 mins',
+          'post-survey',
+          'Post-Course Survey',
+          'survey',
+          '${_base}AFXNRkXftL?cid=64815e6241de0ce10ee9c717&mid=66cec82a93368bc47c7e970a',
         ),
       ],
     ),
   ];
 
-  static List<String> get allLessonKeys =>
-      [for (final m in modules) for (final l in m.lessons) l.key];
+  static List<String> get allLessonKeys => [
+    for (final m in modules)
+      for (final l in m.lessons) l.key,
+  ];
 
   static int get totalLessons =>
       modules.fold(0, (a, m) => a + m.lessons.length);
@@ -500,60 +525,75 @@ class AuthorityNotificationItem {
   });
 }
 
+/// The signed-in officer, read from the account the backend returns at login
+/// (`/me`). Fields the account does not have are left empty, never invented.
 class AuthorityProfileData {
   String legalName;
-  String maskedIdentityNumber;
+  String officialEmail;
+  String phone;
   String designation;
   String department;
-  String officialEmail;
   String jurisdiction;
-  String phone;
-  String employeeId;
   bool isVerified;
-  String position;
-  String secureContactPhone;
-  int points;
+
+  /// Entered on the profile screen; kept on this device only (no server field yet).
   List<String> achievements;
   List<String> works;
 
   AuthorityProfileData({
     required this.legalName,
-    required this.maskedIdentityNumber,
-    required this.designation,
-    required this.department,
     required this.officialEmail,
-    required this.jurisdiction,
-    required this.phone,
-    required this.employeeId,
-    this.isVerified = true,
-    this.position = 'Citizen , certified user',
-    this.secureContactPhone = '+91 98451 22301',
-    this.points = 35,
+    this.phone = '',
+    this.designation = '',
+    this.department = '',
+    this.jurisdiction = '',
+    this.isVerified = false,
     this.achievements = const [],
     this.works = const [],
   });
+
+  factory AuthorityProfileData.fromUser(Map<String, dynamic>? user) {
+    String text(String key) => (user?[key] ?? '').toString().trim();
+    return AuthorityProfileData(
+      legalName: text('full_name'),
+      officialEmail: text('email'),
+      phone: text('phone'),
+      designation: text('designation'),
+      department: text('department'),
+      jurisdiction: text('jurisdiction'),
+      isVerified: user?['is_verified'] == true,
+    );
+  }
 }
 
-/// In-memory repository of mock authority data for Phase 1 UI.
 class MockAuthorityRepository {
-  static final AuthorityProfileData currentOfficer = AuthorityProfileData(
-    legalName: 'Lawrence Perker',
-    maskedIdentityNumber: 'XXXX-XXXX-8921',
-    designation: 'Divisional Environmental Inspector',
-    department: 'Public Works & Sanitation',
-    officialEmail: 'lawrenceperker@medal.gov',
-    jurisdiction:
-        'Zone 4, Pine River Catchment, Municipal Office Complex, Sector 9',
-    phone: '9123456789',
-    employeeId: 'EMP-GMC-2024-419',
-    isVerified: true,
-    position: 'Citizen , certified user',
-    secureContactPhone: '+91 98451 22301',
-    points: 35,
-    achievements: ['Gold Medal Civic Service', 'Top SDG 13 Inspector'],
-    works: ['Pine River Canal Remediation', 'Sector 9 Lighting Upgrade'],
-  );
+  static AuthorityProfileData? _officer;
+  static String? _officerFor;
 
+  /// The signed-in officer. Rebuilt from the account whenever the signed-in
+  /// user or their saved details change; achievements and works added on this
+  /// device are kept while the same user stays signed in.
+  static AuthorityProfileData get currentOfficer {
+    final user = ApiService().currentUser;
+    final fresh = AuthorityProfileData.fromUser(user);
+    final key =
+        '${user?['id']}|${fresh.legalName}|${fresh.officialEmail}|${fresh.phone}|'
+        '${fresh.designation}|${fresh.department}|${fresh.jurisdiction}|${fresh.isVerified}';
+    final previous = _officer;
+    if (previous == null || _officerFor != key) {
+      final sameUser =
+          previous != null && _officerFor?.split('|').first == '${user?['id']}';
+      if (sameUser) {
+        fresh.achievements = previous.achievements;
+        fresh.works = previous.works;
+      }
+      _officer = fresh;
+      _officerFor = key;
+    }
+    return _officer!;
+  }
+
+  /// Sample complaints used by widget tests. Never shown to signed-in officers.
   static final List<AuthorityComplaint> complaints = [
     AuthorityComplaint(
       id: 'CMP-2026-4401',
@@ -695,12 +735,15 @@ class MockAuthorityRepository {
         .where((m) => m.isCompleted)
         .length,
     progress: SeekCourseContent.progress,
-    duration: '2h 50m',
+    duration: SeekCourseContent.recommendedTime,
     level: 'Intermediate',
     instructor: SeekCourseContent.provider,
-    badgeText: SeekCourseContent.completedLessons == SeekCourseContent.totalLessons
+    badgeText:
+        SeekCourseContent.completedLessons == SeekCourseContent.totalLessons
         ? 'COMPLETED'
-        : (SeekCourseContent.completedLessons == 0 ? 'NOT STARTED' : 'IN PROGRESS'),
+        : (SeekCourseContent.completedLessons == 0
+              ? 'NOT STARTED'
+              : 'IN PROGRESS'),
     buttonActionText: 'Continue Learning',
     isFeatured: true,
   );
@@ -715,8 +758,18 @@ class MockAuthorityRepository {
     );
     if (done == null) return const [];
     const months = [
-      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
     ];
     final mon = months[done.month - 1];
     final uid = CourseProgressStore.instance.userKey
@@ -728,7 +781,8 @@ class MockAuthorityRepository {
         id: 'CERT-$no',
         title: SeekCourseContent.plainTitle,
         issuedBy: SeekCourseContent.provider,
-        issueDate: '${done.day} ${mon[0]}${mon.substring(1).toLowerCase()} ${done.year}',
+        issueDate:
+            '${done.day} ${mon[0]}${mon.substring(1).toLowerCase()} ${done.year}',
         credentialUrl: SeekCourseContent.sourceUrl,
         grade: 'Completed',
         certificateNo: no,
@@ -738,69 +792,6 @@ class MockAuthorityRepository {
     ];
   }
 
-  static final List<AuthorityNotificationItem> notifications = [
-    AuthorityNotificationItem(
-      id: 'NOTIF-TOP',
-      title: 'People tagged you',
-      body: 'John Doe, Red Swan and others tagged you',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 15)),
-      isRead: false,
-      isUrgent: false,
-      iconType: 'check',
-      group: 'Header',
-    ),
-    AuthorityNotificationItem(
-      id: 'NOTIF-1',
-      title: 'Course 20% pending , we would love to see your progress',
-      body: 'Course 20% pending , we would love to see your progress',
-      timestamp: DateTime.now().subtract(const Duration(days: 2)),
-      isRead: false,
-      isUrgent: true,
-      iconType: 'academy',
-      group: 'Last 7 days',
-      actionButtonText: 'View',
-    ),
-    AuthorityNotificationItem(
-      id: 'NOTIF-2',
-      title: 'Redirected update',
-      body: 'View the redirected update on the complaint.',
-      timestamp: DateTime.now().subtract(const Duration(days: 4)),
-      isRead: true,
-      isUrgent: false,
-      iconType: 'redirect',
-      group: 'Last 7 days',
-    ),
-    AuthorityNotificationItem(
-      id: 'NOTIF-3',
-      title: 'Course 1 successfully completed , view the certificate',
-      body: 'Course 1 successfully completed , view the certificate',
-      timestamp: DateTime.now().subtract(const Duration(days: 12)),
-      isRead: true,
-      isUrgent: false,
-      iconType: 'academy',
-      group: 'Last 30 days',
-      actionButtonText: 'View',
-    ),
-    AuthorityNotificationItem(
-      id: 'NOTIF-4',
-      title: 'Tagged you',
-      body: 'John Doe has tagged you',
-      timestamp: DateTime.now().subtract(const Duration(days: 18)),
-      isRead: true,
-      isUrgent: false,
-      iconType: 'tag',
-      group: 'Last 30 days',
-      actionButtonText: 'View',
-    ),
-    AuthorityNotificationItem(
-      id: 'NOTIF-5',
-      title: 'Communities update',
-      body: '30+ posts on the community',
-      timestamp: DateTime.now().subtract(const Duration(days: 25)),
-      isRead: true,
-      isUrgent: false,
-      iconType: 'community',
-      group: 'Last 30 days',
-    ),
-  ];
+  /// No notification feed exists for officers yet, so there are none to show.
+  static final List<AuthorityNotificationItem> notifications = [];
 }

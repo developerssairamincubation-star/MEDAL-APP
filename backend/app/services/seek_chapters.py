@@ -95,6 +95,7 @@ def load_chapters(db: Session, path: str = SEED_FILE) -> int:
     if not course:
         return 0
     count = 0
+    keys: set = set()
     for idx, ch in enumerate(data.get("chapters", [])):
         key = str(ch["key"])
         row = db.query(StudentCourseChapter).filter(
@@ -111,7 +112,25 @@ def load_chapters(db: Session, path: str = SEED_FILE) -> int:
         row.chapter_type = ch.get("type", "reading")
         row.duration = ch.get("duration", "")
         row.content_url = ch.get("url")
-        count += 1
+        if key not in keys:
+            keys.add(key)
+            count += 1
+    # Chapters dropped from the file leave the course, along with their completions,
+    # so they stop counting toward progress. A file with no chapters removes nothing.
+    stale_ids = [
+        cid for (cid,) in db.query(StudentCourseChapter.id).filter(
+            StudentCourseChapter.course_id == course.id,
+            ~StudentCourseChapter.chapter_key.in_(keys),
+        )
+    ] if keys else []
+    if stale_ids:
+        db.query(StudentChapterCompletion).filter(
+            StudentChapterCompletion.chapter_id.in_(stale_ids)
+        ).delete(synchronize_session=False)
+        db.query(StudentCourseChapter).filter(
+            StudentCourseChapter.id.in_(stale_ids)
+        ).delete(synchronize_session=False)
+        logger.info("Removed %d SEEK chapters no longer in the data file", len(stale_ids))
     db.commit()
     return count
 

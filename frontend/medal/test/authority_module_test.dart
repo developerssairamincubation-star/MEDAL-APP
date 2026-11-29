@@ -20,6 +20,12 @@ import 'package:medal/modules/authority/screens/notifications/authority_notifica
 import 'package:medal/modules/citizen/authentication/register.dart';
 
 void main() {
+  // The complaints screen shows only real complaints; these tests run without
+  // a backend, so they hand it the sample complaints explicitly.
+  setUp(() => AuthorityComplaintsScreen.debugSampleComplaints =
+      MockAuthorityRepository.complaints);
+  tearDown(() => AuthorityComplaintsScreen.debugSampleComplaints = null);
+
   testWidgets('RegistrationRoleSelectionScreen offers Citizen and Authority paths',
       (WidgetTester tester) async {
     await tester.pumpWidget(

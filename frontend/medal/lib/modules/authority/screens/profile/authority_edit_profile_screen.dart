@@ -27,12 +27,10 @@ class _AuthorityEditProfileScreenState
 
   late TextEditingController _nameController;
   late TextEditingController _emailController;
-  late TextEditingController _positionsController;
   late TextEditingController _phoneController;
   late TextEditingController _designationController;
   late TextEditingController _departmentController;
   late TextEditingController _jurisdictionController;
-  late TextEditingController _securePhoneController;
 
   bool _isAchievementsExpanded = false;
   bool _isWorksExpanded = false;
@@ -55,14 +53,10 @@ class _AuthorityEditProfileScreenState
     final officer = MockAuthorityRepository.currentOfficer;
     _nameController = TextEditingController(text: officer.legalName);
     _emailController = TextEditingController(text: officer.officialEmail);
-    _positionsController = TextEditingController(text: officer.position);
     _phoneController = TextEditingController(text: officer.phone);
     _designationController = TextEditingController(text: officer.designation);
     _departmentController = TextEditingController(text: officer.department);
     _jurisdictionController = TextEditingController(text: officer.jurisdiction);
-    _securePhoneController = TextEditingController(
-      text: officer.secureContactPhone,
-    );
   }
 
   /// Discards unsaved edits and returns to read-only mode.
@@ -71,12 +65,10 @@ class _AuthorityEditProfileScreenState
     setState(() {
       _nameController.text = officer.legalName;
       _emailController.text = officer.officialEmail;
-      _positionsController.text = officer.position;
       _phoneController.text = officer.phone;
       _designationController.text = officer.designation;
       _departmentController.text = officer.department;
       _jurisdictionController.text = officer.jurisdiction;
-      _securePhoneController.text = officer.secureContactPhone;
       officer.achievements = _achievementsSnapshot;
       officer.works = _worksSnapshot;
       _pickedPhotoBytes = null;
@@ -88,12 +80,10 @@ class _AuthorityEditProfileScreenState
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _positionsController.dispose();
     _phoneController.dispose();
     _designationController.dispose();
     _departmentController.dispose();
     _jurisdictionController.dispose();
-    _securePhoneController.dispose();
     super.dispose();
   }
 
@@ -125,15 +115,28 @@ class _AuthorityEditProfileScreenState
       }
     }
 
+    // Name and phone are saved to the officer's account. Email, designation,
+    // department and jurisdiction come from the approved registration.
     final officer = MockAuthorityRepository.currentOfficer;
-    officer.legalName = _nameController.text.trim();
-    officer.officialEmail = _emailController.text.trim();
-    officer.position = _positionsController.text.trim();
-    officer.phone = _phoneController.text.trim();
-    officer.designation = _designationController.text.trim();
-    officer.department = _departmentController.text.trim();
-    officer.jurisdiction = _jurisdictionController.text.trim();
-    officer.secureContactPhone = _securePhoneController.text.trim();
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    if (name != officer.legalName || phone != officer.phone) {
+      try {
+        await ApiService().updateProfile(fullName: name, phone: phone);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not save your details: ${e is ApiException ? e.message : e}',
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+    }
 
     widget.onProfileUpdated();
     if (!mounted) return;
@@ -406,21 +409,12 @@ class _AuthorityEditProfileScreenState
                       ),
                       const SizedBox(height: 10),
 
-                      // 2. Email Field
+                      // 2. Email Field (the sign-in address; not editable here)
                       _buildInputField(
                         label: "Email",
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? "Email is required"
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // 3. Positions Field
-                      _buildInputField(
-                        label: "Positions",
-                        controller: _positionsController,
+                        editable: false,
                       ),
                       const SizedBox(height: 10),
 
@@ -436,6 +430,7 @@ class _AuthorityEditProfileScreenState
                       _buildInputField(
                         label: "Designation",
                         controller: _designationController,
+                        editable: false,
                       ),
                       const SizedBox(height: 10),
 
@@ -443,6 +438,7 @@ class _AuthorityEditProfileScreenState
                       _buildInputField(
                         label: "Department",
                         controller: _departmentController,
+                        editable: false,
                       ),
                       const SizedBox(height: 10),
 
@@ -451,15 +447,18 @@ class _AuthorityEditProfileScreenState
                         label: "Jurisdiction Boundary",
                         controller: _jurisdictionController,
                         maxLines: 2,
+                        editable: false,
                       ),
-                      const SizedBox(height: 10),
-
-                      // 8. Secure Contact Number Field
-                      _buildInputField(
-                        label: "Secure Contact Number",
-                        controller: _securePhoneController,
-                        keyboardType: TextInputType.phone,
-                      ),
+                      if (_isEditing) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          "Email, designation, department and jurisdiction come from your approved registration.",
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
 
                       const SizedBox(height: 16),
 
@@ -747,6 +746,7 @@ class _AuthorityEditProfileScreenState
     int maxLines = 1,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
+    bool editable = true,
   }) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
@@ -769,7 +769,7 @@ class _AuthorityEditProfileScreenState
           ),
           TextFormField(
             controller: controller,
-            readOnly: !_isEditing,
+            readOnly: !_isEditing || !editable,
             maxLines: maxLines,
             keyboardType: keyboardType,
             validator: validator,
@@ -779,6 +779,7 @@ class _AuthorityEditProfileScreenState
               color: const Color(0xFF111C2D),
             ),
             decoration: const InputDecoration(
+              hintText: 'Not provided',
               isDense: true,
               contentPadding: EdgeInsets.only(top: 2, bottom: 2),
               border: InputBorder.none,

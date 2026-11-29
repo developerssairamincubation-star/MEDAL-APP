@@ -102,8 +102,6 @@ class TestChapterLoading:
             pytest.fail("IntegrityError: duplicate (course_id, chapter_key)")
         assert _count(db, StudentCourseChapter) == 4
 
-    @bug("BUG-20", "chapters deleted from the data file stay in the database forever (upsert-only), so they "
-                   "keep counting toward total_chapters and users can never reach 100%")
     def test_removed_chapter_leaves_the_course(self, db, seed_file):
         load_chapters(db, seed_file())
         smaller = json.loads(json.dumps(SEED))

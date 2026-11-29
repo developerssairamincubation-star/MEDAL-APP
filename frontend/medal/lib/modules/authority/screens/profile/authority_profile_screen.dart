@@ -20,12 +20,22 @@ class AuthorityProfileScreen extends StatefulWidget {
 }
 
 class _AuthorityProfileScreenState extends State<AuthorityProfileScreen> {
-  final officer = MockAuthorityRepository.currentOfficer;
+  AuthorityProfileData get officer => MockAuthorityRepository.currentOfficer;
 
   @override
   void initState() {
     super.initState();
     CourseProgressStore.instance.ensureLoaded();
+    _refreshAccount();
+  }
+
+  /// Re-reads the signed-in account so the card shows the latest saved details.
+  Future<void> _refreshAccount() async {
+    if (ApiService().token == null) return;
+    try {
+      await ApiService().getMe();
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   void _showPasswordManagementDialog() {
@@ -613,26 +623,25 @@ class _AuthorityProfileScreenState extends State<AuthorityProfileScreen> {
     return ListenableBuilder(
       listenable: CourseProgressStore.instance,
       builder: (context, _) => ProfileHeroCard(
-      certified: MockAuthorityRepository.certificates.isNotEmpty,
-      roleLabel: 'Authority',
-      name: officer.legalName,
-      email: officer.officialEmail,
-      phone: '+91 93870 98213',
-      pointsText: 'You have earned 35 points!',
-      photoUrl: (url == null || url.trim().isEmpty)
-          ? null
-          : ApiService().resolveImageUrl(url.trim()),
-      onEdit: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => AuthorityEditProfileScreen(
-              onProfileUpdated: () => setState(() {}),
+        certified: MockAuthorityRepository.certificates.isNotEmpty,
+        roleLabel: 'Authority',
+        name: officer.legalName,
+        email: officer.officialEmail,
+        phone: officer.phone,
+        photoUrl: (url == null || url.trim().isEmpty)
+            ? null
+            : ApiService().resolveImageUrl(url.trim()),
+        onEdit: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AuthorityEditProfileScreen(
+                onProfileUpdated: () => setState(() {}),
+              ),
             ),
-          ),
-        );
-      },
-    ),
+          );
+        },
+      ),
     );
   }
 
